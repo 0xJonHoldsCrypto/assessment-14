@@ -42,15 +42,33 @@ module.exports = {
         req.files.forEach(ele => imgs.push(ele.filename))
       var slug = await helpers.slugGenerator(req.body.title, 'title', 'property');
       req.body.slug = slug;
-      req.body.type = req.body.Proptype;
-      req.body.cornrPlot = req.body.cornrPlot ? true : false;
-      req.body.images = imgs;
-      req.body.imgPath = 'properties';
-      if (!req.body.isSociety) {
-        req.body.flatNo = '';
-        req.body.societyName = '';
-      }
-      const prop = new Property(req.body);
+
+      const propertyData = {
+        title: req.body.title,
+        description: req.body.description, // Added this field assuming it exists, or will rely on schema default
+        type: req.body.Proptype,
+        propertyFor: req.body.propertyFor,
+        price: req.body.price,
+        area: req.body.area,
+        city: req.body.city,
+        state: req.body.state,
+        pincode: req.body.pincode,
+        address: req.body.address,
+        userId: req.body.userId,
+        contactName: req.body.contactName,
+        contactEmail: req.body.contactEmail,
+        contactPhone: req.body.contactPhone,
+        isSociety: req.body.isSociety,
+        cornrPlot: req.body.cornrPlot ? true : false,
+        slug: slug,
+        images: imgs,
+        imgPath: 'properties',
+        flatNo: req.body.isSociety ? req.body.flatNo : '',
+        societyName: req.body.isSociety ? req.body.societyName : '',
+        // Whitelist other necessary fields from the model if needed
+      };
+      
+      const prop = new Property(propertyData);
       const result = await prop.save();
 
       if (result && result._id && result.slug)

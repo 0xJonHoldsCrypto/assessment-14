@@ -1,4 +1,4 @@
-pragma solidity >=0.4.25 <0.6.0;
+pragma solidity >=0.4.25 <0.9.0;
 
 contract HomeTransaction {
     // Constants
@@ -43,7 +43,7 @@ contract HomeTransaction {
         uint _price,
         address payable _realtor,
         address payable _seller,
-        address payable _buyer) public {
+        address payable _buyer) {
         require(_price >= _realtorFee, "Price needs to be more than realtor fee!");
 
         realtor = _realtor;
@@ -74,7 +74,7 @@ contract HomeTransaction {
         contractState = ContractState.WaitingRealtorReview;
 
         deposit = msg.value;
-        finalizeDeadline = now + timeBetweenDepositAndFinalization;
+        finalizeDeadline = block.timestamp + timeBetweenDepositAndFinalization;
     }
 
     function realtorReviewedClosingConditions(bool accepted) public {
@@ -89,7 +89,8 @@ contract HomeTransaction {
             closingConditionsReview = ClosingConditionsReview.Rejected;
             contractState = ContractState.Rejected;
 
-            buyer.transfer(deposit);
+            (bool success, ) = buyer.call{value: deposit}("");
+            require(success, "Transfer failed.");
         }
     }
 
@@ -102,18 +103,30 @@ contract HomeTransaction {
 
         contractState = ContractState.Finalized;
 
-        seller.transfer(price-realtorFee);
-        realtor.transfer(realtorFee);
+        (bool successSeller, ) = seller.call{value: price - realtorFee}("");
+        require(successSeller, "Transfer to seller failed.");
+        
+        (bool successRealtor, ) = realtor.call{value: realtorFee}("");
+        require(successRealtor, "Transfer to realtor failed.");
     }
 
     function anyWithdrawFromTransaction() public {
-        require(buyer == msg.sender || finalizeDeadline <= now, "Only buyer can withdraw before transaction deadline");
+        require(buyer == msg.sender || finalizeDeadline <= block.timestamp, "Only buyer can withdraw before transaction deadline");
 
         require(contractState == ContractState.WaitingFinalization, "Wrong contract state");
 
         contractState = ContractState.Rejected;
 
-        seller.transfer(deposit-realtorFee);
-        realtor.transfer(realtorFee);
+        // FIX: Prevent underflow if deposit < realtorFee
+        if (deposit > realtorFee) {
+             (bool successSeller, ) = seller.call{value: deposit - realtorFee}("");
+             require(successSeller, "Transfer to seller failed.");
+             (bool successRealtor, ) = realtor.call{value: realtorFee}("");
+             require(successRealtor, "Transfer to realtor failed.");
+        } else {
+             // If deposit is less than fee, send everything to realtor (or handle as preferred policy)
+             (bool successRealtor, ) = realtor.call{value: deposit}("");
+             require(successRealtor, "Transfer to realtor failed.");
+        }
     }
 }

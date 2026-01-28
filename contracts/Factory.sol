@@ -1,4 +1,4 @@
-pragma solidity >=0.4.25 <0.6.0;
+pragma solidity >=0.4.25 <0.9.0;
 
 import "./HomeTransaction.sol";
 
@@ -19,7 +19,7 @@ contract Factory {
       _city,
       _realtorFee,
       _price,
-      msg.sender,
+      payable(msg.sender),
       _seller,
       _buyer);
     contracts.push(homeTransaction);
